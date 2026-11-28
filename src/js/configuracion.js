@@ -686,6 +686,8 @@ function renderConfiguracion(){
                     <div class="accionesConfig">
                         <button class="btnGuardar" id="btnExportarDatos">Exportar datos</button>
                         <button class="btnGuardar" id="btnImportarDatos">Importar datos</button>
+                        <button class="btnGuardar" onclick="mjRecuperarDesdeCopia()">Recuperar ventas desde una copia</button>
+                        <button class="btnGuardar" onclick="mjAbrirRespaldosAutomaticos()">Respaldos automáticos de esta PC</button>
                         <button class="btnGuardar" id="btnOptimizarSistema">Optimizar sistema</button>
                         <button class="btnEliminar" id="btnRestablecerConfiguracion">Restablecer configuración</button>
                     </div>

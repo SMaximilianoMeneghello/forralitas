@@ -1,8 +1,7 @@
 /* Utilidades para probar el programa en un navegador automático, SIEMPRE
    contra el emulador local de Firebase (nunca contra la base real):
-   - la librería de Firebase se sirve desde node_modules (no de internet);
-   - firebase-init.js se sirve con el proyecto "demo-prueba" apuntando al
-     emulador (el archivo del programa no se modifica);
+   - se activa el modo pruebas del programa (localStorage "__emulador"),
+     que usa el proyecto "demo-prueba" en el emulador;
    - cualquier pedido a otra dirección que no sea esta PC se bloquea. */
 import fs from "node:fs";
 import path from "node:path";
@@ -15,58 +14,37 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 export const URL_APP = process.env.URL_APP || "http://localhost:5173/";
 export const EMULADOR = "http://127.0.0.1:8080";
 
-function firebaseInitDePrueba(){
-
-    let s = fs.readFileSync(path.join(raiz, "src/js/firebase/firebase-init.js"), "utf8");
-
-    // Misma versión que la copia local de Firebase (si no, se cargan dos copias).
-    const version = JSON.parse(fs.readFileSync(path.join(raiz, "node_modules/firebase/package.json"), "utf8")).version;
-
-    s = s.replace(/firebasejs\/[0-9.]+\//g, "firebasejs/" + version + "/");
-
-    s = s.replace(/projectId:\s*"[^"]*"/, 'projectId: "demo-prueba"');
-
-    s = s.replace(/(const db = initializeFirestore\([\s\S]*?\}\);)/, "$1\nconnectFirestoreEmulator(db, '127.0.0.1', 8080);");
-
-    s = 'import { connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/' + version + '/firebase-firestore.js";\n' + s;
-
-    if(!s.includes("connectFirestoreEmulator(db")) throw new Error("No se pudo preparar firebase-init.js para el emulador");
-
-    return s;
-
-}
-
 export async function abrirNavegador(){ return chromium.launch(); }
 
-export async function nuevaPC(nav){
+export async function nuevaPC(nav, opciones = {}){
 
     const contexto = await nav.newContext({ viewport: { width: 1400, height: 900 } });
 
-    const inicio = firebaseInitDePrueba();
-
+    // Solo se permite hablar con esta misma PC (la app y el emulador).
     await contexto.route("**/*", ruta =>{
 
         const u = new URL(ruta.request().url());
-
-        if(u.hostname === "www.gstatic.com" && u.pathname.startsWith("/firebasejs/")){
-
-            const archivo = path.join(raiz, "node_modules/firebase", path.basename(u.pathname));
-
-            return ruta.fulfill({ status: 200, contentType: "application/javascript", body: fs.readFileSync(archivo, "utf8") });
-
-        }
-
-        if(u.pathname.endsWith("/src/js/firebase/firebase-init.js")){
-
-            return ruta.fulfill({ status: 200, contentType: "application/javascript", body: inicio });
-
-        }
 
         if(["localhost", "127.0.0.1"].includes(u.hostname)) return ruta.continue();
 
         return ruta.abort();
 
     });
+
+    // Modo pruebas del programa: usa el emulador local en vez de la base real.
+    await contexto.addInitScript(({ previo }) =>{
+
+        localStorage.setItem("__emulador", "1");
+
+        if(previo && !localStorage.getItem("__sembrado")){
+
+            Object.keys(previo).forEach(k => localStorage.setItem(k, JSON.stringify(previo[k])));
+
+            localStorage.setItem("__sembrado", "1");
+
+        }
+
+    }, { previo: opciones.previo || null });
 
     await contexto.addInitScript(() =>{ window.print = () =>{ window.__impresiones = (window.__impresiones || 0) + 1; }; });
 
@@ -100,6 +78,8 @@ export async function vaciarEmulador(){
 function aFirestore(v){
 
     if(v === null || v === undefined) return { nullValue: null };
+
+    if(v instanceof Date) return { timestampValue: v.toISOString() };
 
     if(Array.isArray(v)) return { arrayValue: { values: v.map(aFirestore) } };
 

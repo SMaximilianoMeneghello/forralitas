@@ -41,7 +41,10 @@
    como estaba, de respaldo.
 ========================================== */
 
-import { initializeApp } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-app.js";
+// v1.1.4: la librería de Firebase va DENTRO del programa (antes se bajaba
+// de internet cada vez que se abría; si en ese momento no cargaba, el
+// programa quedaba guardando solo en la PC sin avisar).
+import { initializeApp } from "firebase/app";
 import {
     initializeFirestore,
     persistentLocalCache,
@@ -58,8 +61,10 @@ import {
     where,
     writeBatch,
     serverTimestamp,
-    Timestamp
-} from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
+    Timestamp,
+    waitForPendingWrites,
+    connectFirestoreEmulator
+} from "firebase/firestore";
 
 // Configuración del proyecto de Firebase de FORRALITAS.
 const firebaseConfig = {
@@ -82,7 +87,13 @@ const TABLAS_POR_REGISTRO = {
     eliminaciones: { coleccion: "forralitasEliminaciones", prefijo: "E" }
 };
 
-const app = initializeApp(firebaseConfig);
+// Solo para las pruebas automáticas (nunca en el uso normal): usa el
+// emulador local de Firebase en vez de la base real.
+let modoPruebas = false;
+
+try{ modoPruebas = localStorage.getItem("__emulador") === "1"; }catch(e){ /* nada */ }
+
+const app = initializeApp(modoPruebas ? { ...firebaseConfig, projectId: "demo-prueba", apiKey: "demo" } : firebaseConfig);
 
 // Copia local de la base en la PC (sin límite de tamaño): hace que al
 // abrir el programa no haya que volver a bajar todas las ventas.
@@ -92,6 +103,82 @@ const db = initializeFirestore(app, {
         cacheSizeBytes: CACHE_SIZE_UNLIMITED
     })
 });
+
+if(modoPruebas) connectFirestoreEmulator(db, "127.0.0.1", 8080);
+
+/* ==========================================
+   ESTADO DEL GUARDADO EN LA NUBE (v1.1.4)
+   Se lleva la cuenta de lo que se mandó a
+   Firebase y todavía no se confirmó, y del
+   último error, para avisar en pantalla si
+   algo no se está subiendo.
+========================================== */
+
+const estadoNube = {
+    pendientes: new Map(),
+    ultimoError: null,
+    ultimoOk: 0
+};
+
+let contadorEnvios = 0;
+
+function seguirEnvio(promesa, que){
+
+    const id = ++contadorEnvios;
+
+    estadoNube.pendientes.set(id, { desde: Date.now(), que });
+
+    return promesa.then(
+
+        (r) =>{
+
+            estadoNube.pendientes.delete(id);
+
+            estadoNube.ultimoOk = Date.now();
+
+            if(estadoNube.ultimoError && estadoNube.ultimoError.fecha < Date.now() - 1000) estadoNube.ultimoError = null;
+
+            return r;
+
+        },
+
+        (error) =>{
+
+            estadoNube.pendientes.delete(id);
+
+            estadoNube.ultimoError = {
+                codigo: (error && error.code) || "desconocido",
+                mensaje: (error && error.message) || String(error),
+                que,
+                fecha: Date.now()
+            };
+
+            throw error;
+
+        }
+
+    );
+
+}
+
+// Cambios que quedaron sin subir de una vez anterior (por ejemplo, se
+// cerró el programa sin internet): se suben solos; esto solo los sigue.
+seguirEnvio(waitForPendingWrites(db), "cambios guardados antes de abrir el programa").catch(() =>{});
+
+function estadoGuardado(){
+
+    let masViejo = 0;
+
+    estadoNube.pendientes.forEach(p =>{ if(!masViejo || p.desde < masViejo) masViejo = p.desde; });
+
+    return {
+        pendientes: estadoNube.pendientes.size,
+        desde: masViejo,
+        ultimoError: estadoNube.ultimoError,
+        ultimoOk: estadoNube.ultimoOk
+    };
+
+}
 
 /* ==========================================
    PANTALLA DE INGRESO
@@ -154,7 +241,7 @@ async function escribirEnLotes(operaciones){
 
         });
 
-        await lote.commit();
+        await seguirEnvio(lote.commit(), "ventas");
 
     }
 
@@ -271,7 +358,9 @@ function tabla(nombre){
 
     if(!tablas[nombre]){
 
-        tablas[nombre] = { registros: new Map(), claves: new Map(), desde: null, carga: null };
+        // borrados: ids que la base tiene marcados como eliminados (para no
+        // "recuperar" por error algo que otra PC borró a propósito).
+        tablas[nombre] = { registros: new Map(), claves: new Map(), borrados: new Set(), desde: null, carga: null };
 
     }
 
@@ -291,6 +380,7 @@ function aplicarDocumento(t, d){
 
         t.registros.delete(d.id);
         t.claves.delete(d.id);
+        t.borrados.add(d.id);
 
         return act;
 
@@ -304,6 +394,7 @@ function aplicarDocumento(t, d){
     if(!registro.id) registro.id = d.id;
 
     t.registros.set(d.id, registro);
+    t.borrados.delete(d.id);
     t.claves.set(d.id, claveEstable(registro));
 
     return act;
@@ -538,6 +629,18 @@ async function guardarPorRegistro(nombre, datos){
 
         console.error("[Firebase] Error al guardar '" + nombre + "':", error);
 
+        // v1.1.4: lo que no se pudo subir NO queda como "ya guardado":
+        // la próxima vez que se guarde se vuelve a intentar (antes se
+        // daba por subido y no se reintentaba nunca).
+        operaciones.forEach(op =>{
+
+            const id = op.ref.id;
+
+            if(op.mezclar) t.claves.set(id, "__reintentar_borrado__");
+            else t.claves.delete(id);
+
+        });
+
         return false;
 
     }
@@ -556,10 +659,10 @@ async function guardarColeccion(nombre, datos){
 
     try{
 
-        await setDoc(doc(db, COLECCION, nombre), {
+        await seguirEnvio(setDoc(doc(db, COLECCION, nombre), {
             datos,
             actualizado: Date.now()
-        });
+        }), nombre);
 
         return true;
 
@@ -639,6 +742,9 @@ window.FirebaseDB = {
     guardarColeccion,
     leerColeccion,
     escucharColeccion,
+    estadoGuardado,
+    idsBorrados: (nombre) => new Set(tabla(nombre).borrados),
+    modoPruebas,
     listo: true
 };
 

@@ -188,13 +188,45 @@ function registrarHandlersNativos() {
 
 }
 
-app.whenReady().then(() => {
+/* ==========================================
+   UNA SOLA COPIA DEL PROGRAMA ABIERTA (v1.1.4)
+   Si se abre dos veces, las dos copias usan la
+   misma base local y una puede quedar
+   esperando a la otra para subir las ventas.
+   Ahora la segunda vez solo se trae al frente
+   la ventana que ya estaba abierta.
+========================================== */
 
-    registrarHandlersNativos();
-    createWindow();
-    iniciarActualizacionesAutomaticas();
+const esPrimeraCopia = app.requestSingleInstanceLock();
 
-});
+if (!esPrimeraCopia) {
+
+    app.quit();
+
+} else {
+
+    app.on("second-instance", () => {
+
+        if (ventanaPrincipal) {
+
+            if (ventanaPrincipal.isMinimized()) ventanaPrincipal.restore();
+
+            ventanaPrincipal.show();
+            ventanaPrincipal.focus();
+
+        }
+
+    });
+
+    app.whenReady().then(() => {
+
+        registrarHandlersNativos();
+        createWindow();
+        iniciarActualizacionesAutomaticas();
+
+    });
+
+}
 
 app.on("window-all-closed", () => {
 

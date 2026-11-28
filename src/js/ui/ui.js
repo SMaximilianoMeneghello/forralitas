@@ -14,19 +14,30 @@ function limpiarNumero(input){
 
     if(!input) return;
 
-    let valor = input.value.replace(",", ".");
+    // v1.1.4: se entienden los puntos de miles, como se escribe en Argentina.
+    //   "3.783.500" -> 3783500   (varios puntos = miles)
+    //   "1.500,50"  -> 1500.50   (con coma: los puntos son de miles)
+    //   "1,5"       -> 1.5
+    // Antes "3.783.500" se guardaba como 3,7835.
+    let valor = String(input.value).replace(/[^0-9.,]/g, "");
 
-    valor = valor.replace(/[^0-9.]/g, "");
+    const coma = valor.indexOf(",");
 
-    const partes = valor.split(".");
+    if(coma >= 0){
 
-    if(partes.length > 2){
+        const entera = valor.slice(0, coma).replace(/[.,]/g, "");
 
-        valor = partes[0] + "." + partes.slice(1).join("");
+        const decimales = valor.slice(coma + 1).replace(/[.,]/g, "");
+
+        valor = entera + "." + decimales;
+
+    }else if((valor.match(/\./g) || []).length > 1){
+
+        valor = valor.replace(/\./g, "");
 
     }
 
-    input.value = valor;
+    if(input.value !== valor) input.value = valor;
 
 }
 

@@ -1791,3 +1791,639 @@ function mjDatosRespaldo(){
     return datos;
 
 }
+
+/* ==========================================
+   v1.1.4 — QUE NO SE PIERDA NINGUNA VENTA
+   ------------------------------------------
+   1. Al abrir el programa, antes de reemplazar
+      lo de esta PC por lo de la nube, se guarda
+      una copia (respaldo automático) y se
+      recuperan las ventas que estaban en la PC
+      pero nunca llegaron a la nube.
+   2. Un aviso en pantalla cuando algo no se
+      está subiendo, con el motivo, y reintentos
+      automáticos.
+   3. "Recuperar ventas desde una copia": suma a
+      la nube lo que falte de un archivo exportado
+      (ventas, pagos de clientes, gastos, clientes
+      y productos nuevos), sin borrar nada.
+========================================== */
+
+const MJ_DIAS_RECUPERACION = 60;
+
+/* ---------- Respaldos automáticos (IndexedDB de esta PC) ---------- */
+
+function mjAbrirRespaldos(){
+
+    return new Promise((resolver) =>{
+
+        try{
+
+            const pedido = indexedDB.open("forralitasRespaldos", 1);
+
+            pedido.onupgradeneeded = () => pedido.result.createObjectStore("respaldos", { keyPath: "fecha" });
+
+            pedido.onsuccess = () => resolver(pedido.result);
+
+            pedido.onerror = () => resolver(null);
+
+        }catch(e){
+
+            resolver(null);
+
+        }
+
+    });
+
+}
+
+async function mjGuardarRespaldoLocal(datos, motivo){
+
+    const bd = await mjAbrirRespaldos();
+
+    if(!bd) return;
+
+    try{
+
+        const tx = bd.transaction("respaldos", "readwrite");
+
+        const almacen = tx.objectStore("respaldos");
+
+        almacen.put({ fecha: Date.now(), motivo, datos: JSON.stringify(datos) });
+
+        // Se conservan los 15 más nuevos.
+        const claves = almacen.getAllKeys();
+
+        claves.onsuccess = () =>{
+
+            const todas = claves.result.sort((a, b) => a - b);
+
+            todas.slice(0, Math.max(0, todas.length - 15)).forEach(k => almacen.delete(k));
+
+        };
+
+    }catch(e){
+
+        console.warn("[Respaldo] No se pudo guardar el respaldo local:", e);
+
+    }
+
+}
+
+async function mjListarRespaldos(){
+
+    const bd = await mjAbrirRespaldos();
+
+    if(!bd) return [];
+
+    return new Promise((resolver) =>{
+
+        try{
+
+            const pedido = bd.transaction("respaldos", "readonly").objectStore("respaldos").getAll();
+
+            pedido.onsuccess = () => resolver((pedido.result || []).sort((a, b) => b.fecha - a.fecha));
+
+            pedido.onerror = () => resolver([]);
+
+        }catch(e){
+
+            resolver([]);
+
+        }
+
+    });
+
+}
+
+/* Lo llama cargarDatos ANTES de reemplazar lo de esta PC por lo de la nube. */
+function mjCopiaDeLoLocal(){
+
+    const datos = { fecha: new Date().toISOString(), origen: "respaldo automático de esta PC" };
+
+    ["productos", "clientes", "proveedores", "gastos", "historialVentas", "eliminaciones", "mezclas", "carpetasNotas"].forEach(k =>{
+
+        try{ datos[k] = JSON.parse(localStorage.getItem(k)) || []; }catch(e){ datos[k] = []; }
+
+    });
+
+    return datos;
+
+}
+
+async function mjAbrirRespaldosAutomaticos(){
+
+    if(!mjSoloAdmin()) return;
+
+    const lista = await mjListarRespaldos();
+
+    mjModal("mjModalRespaldos", `
+        <h2>Respaldos automáticos de esta PC</h2>
+        <p class="mjNota">
+            Cada vez que se abre el programa se guarda una copia de lo que había en esta PC
+            (las últimas 15). Se pueden descargar y usar con "Recuperar ventas desde una copia".
+        </p>
+        ${lista.length ? lista.map(r => `
+            <div class="mjFilaRespaldo">
+                <span>${mjEsc(fechaHoraTexto(new Date(r.fecha)))} · ${mjEsc(r.motivo || "")}</span>
+                <button class="btnCancelar" onclick="mjDescargarRespaldo(${r.fecha})">⬇ Descargar</button>
+            </div>
+        `).join("") : `<p class="tablaVacia">Todavía no hay respaldos automáticos.</p>`}
+        <div class="accionesModal">
+            <button class="btnCancelar" onclick="cerrar('mjModalRespaldos')">Cerrar</button>
+        </div>
+    `);
+
+    abrir("mjModalRespaldos");
+
+}
+
+async function mjDescargarRespaldo(fecha){
+
+    const r = (await mjListarRespaldos()).find(x => x.fecha === fecha);
+
+    if(!r) return;
+
+    mjDescargar("Respaldo_automatico_" + fechaLocalISO(new Date(fecha)) + "_" + new Date(fecha).getHours() + "h.json", r.datos, "application/json");
+
+}
+
+/* ---------- Qué falta en la nube ---------- */
+
+function mjIdsVentasEliminadas(){
+
+    const ids = new Set();
+
+    (eliminaciones || []).forEach(e =>{
+
+        if(e && e.tipo === "Venta" && e.datos && e.datos.id) ids.add(e.datos.id);
+
+    });
+
+    if(window.FirebaseDB && window.FirebaseDB.idsBorrados){
+
+        window.FirebaseDB.idsBorrados("historialVentas").forEach(id => ids.add(id));
+
+    }
+
+    return ids;
+
+}
+
+function mjVentasFaltantes(ventasOrigen){
+
+    const enNube = new Set(historialVentas.map(v => v.id));
+
+    const eliminadas = mjIdsVentasEliminadas();
+
+    const limite = new Date(Date.now() - MJ_DIAS_RECUPERACION * 86400000).toISOString();
+
+    return (ventasOrigen || []).filter(v =>
+        v && v.id && Array.isArray(v.productos)
+        && !enNube.has(v.id)
+        && !eliminadas.has(v.id)
+        && String(v.fecha || "") >= limite
+    );
+
+}
+
+/* Agrega las ventas recuperadas con su efecto en stock y saldo.
+   "sinEfecto" = ids de productos/clientes que se recuperan completos
+   (su stock/saldo del respaldo ya incluye esas ventas). */
+function mjAgregarVentasRecuperadas(ventas, sinEfecto){
+
+    const omitir = sinEfecto || new Set();
+
+    ventas.forEach(original =>{
+
+        const v = JSON.parse(JSON.stringify(original));
+
+        v.recuperada = { fecha: new Date().toISOString() };
+
+        historialVentas.push(v);
+
+        (v.productos || []).forEach(item =>{
+
+            if(omitir.has(item.id)) return;
+
+            const producto = productos.find(p => p.id === item.id);
+
+            if(producto) producto.stock = mjRed(Number(producto.stock || 0) - Number(item.bolsas || 0), 4);
+
+        });
+
+        if(v.metodoPago === "debe" && v.cliente && !omitir.has(v.cliente.id)){
+
+            const pendiente = pendienteVenta(v);
+
+            const cliente = clientes.find(c => c.id === v.cliente.id);
+
+            if(cliente && pendiente > 0.01) cliente.saldo = mjRed(Number(cliente.saldo || 0) + pendiente);
+
+        }
+
+    });
+
+    historialVentas.sort((a, b) => String(b.fecha || "").localeCompare(String(a.fecha || "")));
+
+}
+
+/* Lo llama cargarDatos con las ventas que había en esta PC antes de
+   traer las de la nube. */
+function mjRecuperarVentasLocales(ventasLocales){
+
+    try{
+
+        const faltantes = mjVentasFaltantes(ventasLocales);
+
+        if(!faltantes.length) return;
+
+        mjAgregarVentasRecuperadas(faltantes);
+
+        guardarDatos("historialVentas", "productos", "clientes");
+
+        const total = faltantes.reduce((acc, v) => acc + Number(v.total || 0), 0);
+
+        const registro = {
+            fecha: new Date().toISOString(),
+            cantidad: faltantes.length,
+            total,
+            ids: faltantes.map(v => v.id)
+        };
+
+        try{
+
+            const previos = JSON.parse(localStorage.getItem("ventasRecuperadas")) || [];
+
+            previos.unshift(registro);
+
+            localStorage.setItem("ventasRecuperadas", JSON.stringify(previos.slice(0, 20)));
+
+        }catch(e){ /* nada */ }
+
+        console.warn("[Recuperación] Ventas que estaban solo en esta PC y se subieron:", registro);
+
+        setTimeout(() =>{
+
+            notificacion(
+                "Se recuperaron " + faltantes.length + " venta(s) por " + dinero(total)
+                + " que estaban guardadas solo en esta PC y no habían llegado a la nube. Ya se están subiendo.",
+                "warning"
+            );
+
+        }, 1500);
+
+    }catch(e){
+
+        console.error("[Recuperación] Error:", e);
+
+    }
+
+}
+
+/* ---------- Recuperar desde una copia (archivo exportado) ---------- */
+
+let mjRecuperacionPendiente = null;
+
+function mjClaveDePago(p){
+
+    return p.id || ((p.fecha || "") + "|" + Number(p.monto || 0) + "|" + (p.ventaId || ""));
+
+}
+
+function mjRecuperarDesdeCopia(){
+
+    if(!mjSoloAdmin()) return;
+
+    const input = document.createElement("input");
+
+    input.type = "file";
+    input.accept = ".json";
+
+    input.onchange = (e) =>{
+
+        const archivo = e.target.files[0];
+
+        if(!archivo) return;
+
+        const lector = new FileReader();
+
+        lector.onload = () =>{
+
+            let copia;
+
+            try{
+
+                copia = JSON.parse(lector.result);
+
+            }catch(err){
+
+                notificacion("El archivo no es una copia válida.", "error");
+
+                return;
+
+            }
+
+            mjPrepararRecuperacion(copia);
+
+        };
+
+        lector.readAsText(archivo);
+
+    };
+
+    input.click();
+
+}
+
+function mjPrepararRecuperacion(copia){
+
+    const ventas = mjVentasFaltantes(copia.historialVentas);
+
+    const idsClientes = new Set(clientes.map(c => c.id));
+    const idsProductos = new Set(productos.map(p => p.id));
+    const idsGastos = new Set(gastos.map(g => g.id));
+
+    const eliminados = new Set();
+
+    (eliminaciones || []).forEach(e =>{ if(e && e.datos && e.datos.id) eliminados.add(e.datos.id); });
+
+    const clientesNuevos = (Array.isArray(copia.clientes) ? copia.clientes : [])
+        .filter(c => c && c.id && !idsClientes.has(c.id) && !eliminados.has(c.id));
+
+    const productosNuevos = (Array.isArray(copia.productos) ? copia.productos : [])
+        .filter(p => p && p.id && !idsProductos.has(p.id) && !eliminados.has(p.id));
+
+    const limite = new Date(Date.now() - MJ_DIAS_RECUPERACION * 86400000).toISOString().slice(0, 10);
+
+    const gastosNuevos = (Array.isArray(copia.gastos) ? copia.gastos : [])
+        .filter(g => g && g.id && !idsGastos.has(g.id) && !eliminados.has(g.id) && String(g.fecha || "") >= limite);
+
+    // Pagos de clientes que están en la copia y no en la nube.
+    const pagosNuevos = [];
+
+    (Array.isArray(copia.clientes) ? copia.clientes : []).forEach(cc =>{
+
+        const enNube = clientes.find(c => c.id === cc.id);
+
+        if(!enNube) return;
+
+        const conocidos = new Set((enNube.pagos || []).map(mjClaveDePago));
+
+        // Los pagos viejos pudieron recibir un id después: se comparan también sin id.
+        const conocidosSinId = new Set((enNube.pagos || []).map(p => mjClaveDePago({ ...p, id: null })));
+
+        (cc.pagos || []).forEach(p =>{
+
+            if(String(p.fecha || "").slice(0, 10) < limite) return;
+
+            if(conocidos.has(mjClaveDePago(p)) || conocidosSinId.has(mjClaveDePago({ ...p, id: null }))) return;
+
+            pagosNuevos.push({ clienteId: cc.id, clienteNombre: cc.nombre, pago: p });
+
+        });
+
+    });
+
+    const total = ventas.length + clientesNuevos.length + productosNuevos.length + gastosNuevos.length + pagosNuevos.length;
+
+    if(!total){
+
+        notificacion("Esa copia no tiene nada que falte en la nube: está todo subido.", "success");
+
+        return;
+
+    }
+
+    mjRecuperacionPendiente = { ventas, clientesNuevos, productosNuevos, gastosNuevos, pagosNuevos };
+
+    const lineaVenta = (v) => `<li>${mjEsc(v.fechaTexto)} · ${mjEsc((v.cliente && v.cliente.nombre) || "Consumidor Final")} · ${dinero(v.total)} · ${mjEsc(v.vendedor && v.vendedor.nombre || "")}</li>`;
+
+    mjModal("mjModalRecuperar", `
+        <h2>Recuperar desde la copia</h2>
+        <p class="mjNota">
+            Copia del ${mjEsc(copia.fecha ? fechaHoraTexto(copia.fecha) : "—")}.
+            Esto es lo que está en la copia y falta en la nube. Se va a <strong>sumar</strong>
+            (no se borra ni se reemplaza nada).
+        </p>
+        ${ventas.length ? `<p><strong>${ventas.length} venta(s)</strong> por ${dinero(ventas.reduce((a, v) => a + Number(v.total || 0), 0))}:</p><ul class="mjListaRecuperar">${ventas.map(lineaVenta).join("")}</ul>` : ""}
+        ${pagosNuevos.length ? `<p><strong>${pagosNuevos.length} pago(s) de clientes</strong>:</p><ul class="mjListaRecuperar">${pagosNuevos.map(x => `<li>${mjEsc(x.clienteNombre)} · ${dinero(x.pago.monto)} · ${mjEsc(x.pago.fechaTexto || "")}</li>`).join("")}</ul>` : ""}
+        ${gastosNuevos.length ? `<p><strong>${gastosNuevos.length} gasto(s)</strong>:</p><ul class="mjListaRecuperar">${gastosNuevos.map(g => `<li>${mjEsc(g.fechaTexto || g.fecha)} · ${mjEsc(g.descripcion)} · ${dinero(g.monto)}</li>`).join("")}</ul>` : ""}
+        ${clientesNuevos.length ? `<p><strong>${clientesNuevos.length} cliente(s) nuevo(s)</strong>: ${clientesNuevos.map(c => mjEsc(c.nombre)).join(", ")}</p>` : ""}
+        ${productosNuevos.length ? `<p><strong>${productosNuevos.length} producto(s) nuevo(s)</strong>: ${productosNuevos.map(p => mjEsc(p.nombre)).join(", ")}</p>` : ""}
+        <p class="mjNota">El stock y los saldos de los clientes se ajustan según lo recuperado.</p>
+        <div class="accionesModal">
+            <button class="btnGuardar" onclick="mjAplicarRecuperacion()">Recuperar</button>
+            <button class="btnCancelar" onclick="cerrar('mjModalRecuperar')">Cancelar</button>
+        </div>
+    `);
+
+    abrir("mjModalRecuperar");
+
+}
+
+function mjAplicarRecuperacion(){
+
+    if(!mjSoloAdmin() || !mjRecuperacionPendiente) return;
+
+    const r = mjRecuperacionPendiente;
+
+    mjRecuperacionPendiente = null;
+
+    // Clientes y productos que se recuperan completos: su saldo/stock de la
+    // copia ya incluye sus ventas y pagos.
+    const completos = new Set();
+
+    r.clientesNuevos.forEach(c =>{ clientes.push(JSON.parse(JSON.stringify(c))); completos.add(c.id); });
+
+    r.productosNuevos.forEach(p =>{ productos.push(JSON.parse(JSON.stringify(p))); completos.add(p.id); });
+
+    if(typeof ordenarProductosPorNombre === "function") productos = ordenarProductosPorNombre(productos);
+
+    mjAgregarVentasRecuperadas(r.ventas, completos);
+
+    const ventasRecuperadas = new Set(r.ventas.map(v => v.id));
+
+    r.pagosNuevos.forEach(({ clienteId, pago }) =>{
+
+        const cliente = clientes.find(c => c.id === clienteId);
+
+        if(!cliente) return;
+
+        if(!cliente.pagos) cliente.pagos = [];
+
+        cliente.pagos.push(JSON.parse(JSON.stringify(pago)));
+
+        // Si la venta también se recuperó recién, su saldo pendiente ya
+        // viene descontado: no se vuelve a descontar.
+        if(pago.ventaId && ventasRecuperadas.has(pago.ventaId)) return;
+
+        cliente.saldo = mjRed(Math.max(0, Number(cliente.saldo || 0) - Number(pago.monto || 0)));
+
+        const venta = pago.ventaId ? historialVentas.find(v => v.id === pago.ventaId) : null;
+
+        if(venta && venta.metodoPago === "debe"){
+
+            venta.saldoPendiente = mjRed(Math.max(0, pendienteVenta(venta) - Number(pago.monto || 0)));
+            venta.pagada = venta.saldoPendiente <= 0.01;
+
+        }
+
+    });
+
+    r.gastosNuevos.forEach(g => gastos.push(JSON.parse(JSON.stringify(g))));
+
+    guardarDatos("historialVentas", "productos", "clientes", "gastos");
+
+    cerrar("mjModalRecuperar");
+
+    if(typeof refrescarPantallaActual === "function") refrescarPantallaActual();
+
+    notificacion("Listo: se recuperó todo lo que faltaba. Ya se está subiendo a la nube.");
+
+}
+
+/* ---------- Aviso en pantalla si algo no se sube ---------- */
+
+const MJ_AVISO_PENDIENTE_MS = 90 * 1000;
+
+let mjUltimoReintento = 0;
+
+function mjTextoErrorNube(codigo){
+
+    if(codigo === "resource-exhausted") return "Se llegó al límite diario gratis de Firebase. Se reintenta solo; para que no vuelva a pasar, activá el plan Blaze de Firebase.";
+
+    if(codigo === "permission-denied") return "Firebase rechazó el guardado (permisos). Revisá las reglas de seguridad de Firestore.";
+
+    if(codigo === "invalid-argument") return "Firebase rechazó un dato. Avisale a quien te mantiene el programa.";
+
+    if(codigo === "unavailable" || codigo === "deadline-exceeded") return "No hay conexión con Firebase.";
+
+    return "No se pudo guardar en la nube (" + codigo + ").";
+
+}
+
+function mjAvisoNube(texto, tipo){
+
+    let aviso = document.getElementById("mjAvisoNube");
+
+    if(!texto){
+
+        if(aviso) aviso.remove();
+
+        return;
+
+    }
+
+    if(!aviso){
+
+        aviso = document.createElement("div");
+
+        aviso.id = "mjAvisoNube";
+
+        document.body.appendChild(aviso);
+
+    }
+
+    aviso.className = "mjAvisoNube " + (tipo || "");
+
+    aviso.innerHTML = `
+        <span>${mjEsc(texto)}</span>
+        <button type="button" onclick="mjReintentarNube(true)">Reintentar ahora</button>
+    `;
+
+}
+
+function mjReintentarNube(manual){
+
+    mjUltimoReintento = Date.now();
+
+    try{ guardarDatos(); }catch(e){ console.error(e); }
+
+    if(manual) notificacion("Reintentando subir los cambios a la nube…", "warning");
+
+}
+
+function mjVigilarNube(){
+
+    if(!window.FirebaseDB || !window.FirebaseDB.estadoGuardado){
+
+        mjAvisoNube("⚠ El programa no está conectado a la nube: lo que se cargue queda guardado SOLO en esta PC. Cerralo y volvé a abrirlo con internet.", "error");
+
+        return;
+
+    }
+
+    const e = window.FirebaseDB.estadoGuardado();
+
+    const ahora = Date.now();
+
+    if(e.ultimoError && (!e.ultimoOk || e.ultimoOk < e.ultimoError.fecha)){
+
+        mjAvisoNube("⚠ " + mjTextoErrorNube(e.ultimoError.codigo) + " Lo cargado queda guardado en esta PC y se vuelve a intentar.", "error");
+
+        // Reintento automático cada 2 minutos mientras siga el error.
+        if(ahora - mjUltimoReintento > 120000) mjReintentarNube(false);
+
+        return;
+
+    }
+
+    if(e.pendientes > 0 && e.desde && ahora - e.desde > (window.MJ_AVISO_PENDIENTE_MS || MJ_AVISO_PENDIENTE_MS)){
+
+        const minutos = Math.max(1, Math.round((ahora - e.desde) / 60000));
+
+        mjAvisoNube(
+            "⚠ Hay cambios sin subir a la nube hace " + minutos + " min"
+            + (navigator.onLine === false ? " (esta PC no tiene internet)" : "")
+            + ". No se pierden: se suben solos cuando vuelva la conexión. Revisá el internet de esta PC.",
+            "alerta"
+        );
+
+        return;
+
+    }
+
+    mjAvisoNube(null);
+
+}
+
+setInterval(mjVigilarNube, 5000);
+
+/* ---------- Números: aviso si un monto parece mal escrito ---------- */
+
+document.addEventListener("input", (ev) =>{
+
+    const el = ev.target;
+
+    if(!el || el.tagName !== "INPUT" || !/monto|precio|saldo|efectivo|transferencia|tarjeta/i.test(el.id || "")) return;
+
+    let aviso = el.nextElementSibling && el.nextElementSibling.classList && el.nextElementSibling.classList.contains("mjAvisoNumero")
+        ? el.nextElementSibling
+        : null;
+
+    // "3.784" (un solo punto y tres cifras): ¿son pesos con decimales o miles?
+    const dudoso = /^[1-9]\d{0,2}\.\d{3}$/.test(el.value);
+
+    if(!dudoso){
+
+        if(aviso) aviso.remove();
+
+        return;
+
+    }
+
+    if(!aviso){
+
+        aviso = document.createElement("small");
+
+        aviso.className = "mjAvisoNumero";
+
+        el.insertAdjacentElement("afterend", aviso);
+
+    }
+
+    aviso.textContent = "Ojo: se toma como " + dinero(Number(el.value)) + " (con decimales). Si son miles, escribilo sin punto: "
+        + el.value.replace(".", "") + ".";
+
+});

@@ -218,6 +218,13 @@ async function cargarDatos(){
 
     }
 
+    // v1.1.4: antes de reemplazar lo de esta PC por lo de la nube se guarda
+    // un respaldo y se separan las ventas locales, para recuperar las que
+    // nunca llegaron a subirse (ver mejoras.js).
+    const ventasLocalesAntes = historialVentas.slice();
+
+    try{ await mjGuardarRespaldoLocal(mjCopiaDeLoLocal(), "al abrir el programa"); }catch(e){ console.warn(e); }
+
     await Promise.all(ENTIDADES_SINCRONIZADAS.map(async (ent) =>{
 
         const remoto = await window.FirebaseDB.leerColeccion(ent.nombre);
@@ -243,6 +250,8 @@ async function cargarDatos(){
         }
 
     }));
+
+    mjRecuperarVentasLocales(ventasLocalesAntes);
 
     activarSincronizacionEnVivo();
 

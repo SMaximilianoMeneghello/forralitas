@@ -171,3 +171,64 @@
     }
 
 }
+
+/* ---------- v1.1.4: aviso de la nube y recuperación ---------- */
+
+.mjAvisoNube{
+    position:fixed;
+    left:50%;
+    bottom:18px;
+    transform:translateX(-50%);
+    z-index:9000;
+    display:flex;
+    align-items:center;
+    gap:14px;
+    max-width:min(92vw, 900px);
+    padding:12px 18px;
+    border-radius:14px;
+    font-size:14px;
+    font-weight:700;
+    color:#fff;
+    background:#c62828;
+    box-shadow:0 10px 30px rgba(0,0,0,.25);
+}
+
+.mjAvisoNube.alerta{
+    background:#e65100;
+}
+
+.mjAvisoNube button{
+    flex-shrink:0;
+    border:none;
+    border-radius:10px;
+    padding:8px 12px;
+    font-weight:700;
+    cursor:pointer;
+    background:rgba(255,255,255,.92);
+    color:#222;
+}
+
+.mjAvisoNumero{
+    display:block;
+    margin:-8px 0 10px;
+    font-size:12px;
+    font-weight:700;
+    color:#c62828;
+}
+
+.mjListaRecuperar{
+    max-height:180px;
+    overflow:auto;
+    margin:6px 0 12px 18px;
+    font-size:13px;
+}
+
+.mjFilaRespaldo{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:10px;
+    padding:8px 0;
+    border-bottom:1px solid rgba(128,128,128,.2);
+    font-size:14px;
+}
