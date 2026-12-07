@@ -1727,7 +1727,9 @@ function mjExportarCaja(){
 
     }
 
-    mjExportarCSV("Caja", [["Caja", mjPeriodoCaja()], [], ["Concepto", "Monto", "Detalle"]].concat(filas));
+    const unidades = mjFilasUnidades();
+
+    mjExportarCSV("Caja", [["Caja", mjPeriodoCaja()], [], ["Concepto", "Monto", "Detalle"]].concat(filas, unidades.length ? [[]].concat(unidades) : []));
 
     notificacion("Caja exportada.");
 
@@ -1758,6 +1760,15 @@ function mjImprimirCaja(){
                     ${filas.map(([t, v, d]) => `<tr><td>${mjEsc(t)}</td><td class="mjDerecha"><strong>${mjEsc(v)}</strong></td><td>${mjEsc(d)}</td></tr>`).join("")}
                 </tbody>
             </table>
+            ${(() =>{
+                const u = mjFilasUnidades();
+                if(u.length < 3) return "";
+                return `<h3>Unidades vendidas (productos para separar)</h3>
+                    <table>
+                        <thead><tr>${u[1].map(h => `<th>${mjEsc(h)}</th>`).join("")}</tr></thead>
+                        <tbody>${u.slice(2).map(f => `<tr>${f.map(c => `<td>${mjEsc(c)}</td>`).join("")}</tr>`).join("")}</tbody>
+                    </table>`;
+            })()}
         </div>
     `);
 
@@ -2427,3 +2438,453 @@ document.addEventListener("input", (ev) =>{
         + el.value.replace(".", "") + ".";
 
 });
+
+/* ==========================================
+   v1.1.5 — CAJA: UNIDADES VENDIDAS DE LOS
+   PRODUCTOS PARA SEPARAR
+   ------------------------------------------
+   Las tarjetas "Separar ..." cuentan la PLATA
+   que entró (una venta fiada cuenta recién al
+   cobrarse, y en partes si se cobra en partes),
+   así que sus bolsas no sirven para saber
+   cuánto se vendió. Este cuadro cuenta lo que
+   se VENDIÓ, por fecha de venta (también las
+   fiadas), semana por semana (lunes a domingo).
+========================================== */
+
+const MJ_VISTAS_UNIDADES = {
+    "4": "Últimas 4 semanas",
+    "8": "Últimas 8 semanas",
+    "12": "Últimas 12 semanas",
+    "periodo": "Las fechas elegidas arriba"
+};
+
+function mjLeerPreferencia(clave, porDefecto){
+
+    try{ return localStorage.getItem(clave) || porDefecto; }catch(e){ return porDefecto; }
+
+}
+
+function mjGuardarPreferencia(clave, valor){
+
+    try{ localStorage.setItem(clave, valor); }catch(e){ /* nada */ }
+
+}
+
+// Lunes de la semana de una fecha (YYYY-MM-DD, hora local).
+function mjLunesDe(fechaISO){
+
+    const d = new Date(fechaISO + "T12:00:00");
+
+    const dia = d.getDay(); // 0 = domingo
+
+    d.setDate(d.getDate() - (dia === 0 ? 6 : dia - 1));
+
+    return fechaLocalISO(d);
+
+}
+
+function mjSumarDias(fechaISO, dias){
+
+    const d = new Date(fechaISO + "T12:00:00");
+
+    d.setDate(d.getDate() + dias);
+
+    return fechaLocalISO(d);
+
+}
+
+function mjCortoFecha(fechaISO){
+
+    const p = fechaISO.split("-");
+
+    return p[2] + "/" + p[1];
+
+}
+
+/* Rango de fechas y semanas según la vista elegida. */
+function mjRangoUnidades(vista){
+
+    let desde, hasta;
+
+    if(vista === "periodo"){
+
+        desde = document.getElementById("fechaDesdeReporte")?.value || "";
+        hasta = document.getElementById("fechaHastaReporte")?.value || "";
+
+        if(!hasta) hasta = fechaLocalISO(new Date());
+
+        if(!desde){
+
+            // Sin fecha de inicio: desde la primera venta registrada.
+            const primera = historialVentas.reduce((min, v) =>{
+
+                const f = fechaLocalISO(v.fecha);
+
+                return !min || f < min ? f : min;
+
+            }, "");
+
+            desde = primera || hasta;
+
+        }
+
+    }else{
+
+        const semanas = Number(vista) || 8;
+
+        hasta = fechaLocalISO(new Date());
+
+        desde = mjSumarDias(mjLunesDe(hasta), -7 * (semanas - 1));
+
+    }
+
+    if(desde > hasta){ const x = desde; desde = hasta; hasta = x; }
+
+    // Semanas (lunes a domingo) que tocan el rango. Si son muchas, se
+    // agrupan por mes para que el cuadro no se haga gigante.
+    const columnas = [];
+
+    let lunes = mjLunesDe(desde);
+
+    while(lunes <= hasta){
+
+        const domingo = mjSumarDias(lunes, 6);
+
+        columnas.push({
+            desde: lunes < desde ? desde : lunes,
+            hasta: domingo > hasta ? hasta : domingo,
+            etiqueta: mjCortoFecha(lunes) + "–" + mjCortoFecha(domingo),
+            semana: true
+        });
+
+        lunes = mjSumarDias(lunes, 7);
+
+    }
+
+    if(columnas.length > 16){
+
+        const meses = [];
+
+        columnas.forEach(c =>{
+
+            const clave = c.desde.slice(0, 7);
+
+            let mes = meses.find(m => m.clave === clave);
+
+            if(!mes){
+
+                const [a, m] = clave.split("-");
+
+                mes = { clave, desde: c.desde, hasta: c.hasta, etiqueta: m + "/" + a.slice(2), semana: false };
+
+                meses.push(mes);
+
+            }
+
+            if(c.hasta > mes.hasta) mes.hasta = c.hasta;
+
+        });
+
+        return { desde, hasta, columnas: meses, porMes: true };
+
+    }
+
+    return { desde, hasta, columnas, porMes: false };
+
+}
+
+function mjEmpleadoCaja(){
+
+    return esAdmin()
+        ? (document.getElementById("empleadoReporte")?.value || "")
+        : (usuarioActual ? usuarioActual.nombre : "");
+
+}
+
+/* Cuenta lo vendido de cada producto para separar, por columna. */
+function mjCalcularUnidades(rango){
+
+    const reglas = reservasConfiguradas().map(r => ({ ...r, clave: claveProducto(r.producto) }));
+
+    const grupos = [...new Set(reglas.map(r => r.grupo))];
+
+    const vacio = () => rango.columnas.map(() => ({ bolsas: 0, kg: 0, equivalente: 0 }));
+
+    const datos = new Map();
+
+    grupos.forEach(g => datos.set(g, { total: vacio(), productos: new Map() }));
+
+    const empleado = mjEmpleadoCaja();
+
+    historialVentas.forEach(v =>{
+
+        const f = fechaLocalISO(v.fecha);
+
+        if(f < rango.desde || f > rango.hasta) return;
+
+        if(empleado && (v.vendedor && v.vendedor.nombre) !== empleado) return;
+
+        const i = rango.columnas.findIndex(c => f >= c.desde && f <= c.hasta);
+
+        if(i < 0) return;
+
+        (v.productos || []).forEach(item =>{
+
+            const clave = claveProducto(item.nombre);
+
+            const regla = reglas.find(r => (r.productoId && r.productoId === item.id) || r.clave === clave);
+
+            if(!regla) return;
+
+            const grupo = datos.get(regla.grupo);
+
+            const nombre = item.nombre || "(sin nombre)";
+
+            if(!grupo.productos.has(nombre)) grupo.productos.set(nombre, vacio());
+
+            const celdas = [grupo.total[i], grupo.productos.get(nombre)[i]];
+
+            celdas.forEach(c =>{
+
+                if(item.modo === "bolsa"){
+
+                    const n = Number(item.cantidad || item.bolsas || 0);
+
+                    c.bolsas += n;
+                    c.equivalente += n;
+
+                }else{
+
+                    c.kg += Number(item.kg || 0);
+                    c.equivalente += Number(item.bolsas || 0);
+
+                }
+
+            });
+
+        });
+
+    });
+
+    return datos;
+
+}
+
+function mjSumarCeldas(lista){
+
+    return lista.reduce((a, c) => ({
+        bolsas: a.bolsas + c.bolsas,
+        kg: a.kg + c.kg,
+        equivalente: a.equivalente + c.equivalente
+    }), { bolsas: 0, kg: 0, equivalente: 0 });
+
+}
+
+function mjNumeroCorto(n){
+
+    const r = Math.round(Number(n || 0) * 10) / 10;
+
+    return r.toLocaleString("es-AR", { maximumFractionDigits: 1 });
+
+}
+
+function mjTextoCelda(c){
+
+    if(!c.bolsas && !c.kg) return "—";
+
+    let texto = mjNumeroCorto(c.bolsas);
+
+    if(c.kg > 0) texto += ` <small>+${mjNumeroCorto(c.kg)} kg</small>`;
+
+    return texto;
+
+}
+
+function mjTituloCelda(c){
+
+    if(!c.bolsas && !c.kg) return "";
+
+    return c.kg > 0
+        ? mjNumeroCorto(c.bolsas) + " bolsas enteras + " + mjNumeroCorto(c.kg) + " kg sueltos (≈ " + mjNumeroCorto(c.equivalente) + " bolsas)"
+        : mjNumeroCorto(c.bolsas) + " bolsas";
+
+}
+
+// Encabezado en dos renglones ("19/10" y "al 25/10") para que la tabla
+// entre en la tarjeta sin tener que desplazarse.
+function mjEncabezadoColumna(c, enCurso){
+
+    const partes = String(c.etiqueta).split("–");
+
+    if(partes.length !== 2) return mjEsc(c.etiqueta);
+
+    return `${mjEsc(partes[0])}<br><small>${enCurso ? "en curso" : "al " + mjEsc(partes[1])}</small>`;
+
+}
+
+function mjUnidadesSepararHTML(){
+
+    const reglas = reservasConfiguradas();
+
+    if(!reglas.length) return "";
+
+    const vista = mjLeerPreferencia("mjVistaUnidades", "8");
+
+    const oculto = mjLeerPreferencia("mjUnidadesOculto", "0") === "1";
+
+    const rango = mjRangoUnidades(MJ_VISTAS_UNIDADES[vista] ? vista : "8");
+
+    const datos = mjCalcularUnidades(rango);
+
+    const semanas = rango.porMes ? 0 : rango.columnas.length;
+
+    const columnasHTML = rango.columnas.map((c, i) =>
+        `<th title="${mjEsc(c.desde + " a " + c.hasta)}">${mjEncabezadoColumna(c, !rango.porMes && i === rango.columnas.length - 1 && c.hasta === fechaLocalISO(new Date()))}</th>`
+    ).join("");
+
+    const fila = (nombre, celdas, clase) =>{
+
+        const total = mjSumarCeldas(celdas);
+
+        // Promedio: semanas completas (la semana en curso no se cuenta si
+        // todavía no terminó, para no bajar el promedio).
+        let promedio = "—";
+
+        if(semanas > 1){
+
+            // Solo semanas completas (de lunes a domingo, ya terminadas).
+            const hoy = fechaLocalISO(new Date());
+
+            const completas = celdas.filter((c, i) =>{
+
+                const col = rango.columnas[i];
+
+                const lunes = mjLunesDe(col.desde);
+
+                return col.desde === lunes && col.hasta === mjSumarDias(lunes, 6) && col.hasta < hoy;
+
+            });
+
+            const usar = completas.length ? completas : celdas;
+
+            promedio = mjNumeroCorto(mjSumarCeldas(usar).equivalente / usar.length);
+
+        }
+
+        return `
+            <tr class="${clase}">
+                <td>${mjEsc(nombre)}</td>
+                ${celdas.map(c => `<td title="${mjEsc(mjTituloCelda(c))}">${mjTextoCelda(c)}</td>`).join("")}
+                <td class="mjUnidadesTotal" title="${mjEsc(mjTituloCelda(total))}">${mjTextoCelda(total)}</td>
+                ${semanas > 1 ? `<td class="mjUnidadesProm">${promedio}</td>` : ""}
+            </tr>
+        `;
+
+    };
+
+    let filas = "";
+
+    datos.forEach((g, grupo) =>{
+
+        filas += fila(grupo.replace(/Separar\s+/i, "").trim() || grupo, g.total, "mjUnidadesGrupo");
+
+        // Si el grupo tiene varios productos, se ve cada uno debajo.
+        if(g.productos.size > 1){
+
+            [...g.productos.entries()]
+                .sort((a, b) => mjSumarCeldas(b[1]).equivalente - mjSumarCeldas(a[1]).equivalente)
+                .forEach(([nombre, celdas]) =>{ filas += fila("   " + nombre, celdas, "mjUnidadesProducto"); });
+
+        }
+
+    });
+
+    const empleado = mjEmpleadoCaja();
+
+    return `
+        <div class="mjBarra mjUnidades" id="mjUnidades">
+            <div class="mjUnidadesCabecera">
+                <strong>📦 Unidades vendidas de los productos para separar</strong>
+                <span class="mjNota">
+                    por fecha de venta (incluye fiados) · bolsas${empleado ? " · solo " + mjEsc(empleado) : ""}
+                </span>
+                <div class="mjUnidadesControles">
+                    <select id="mjVistaUnidades" onchange="mjCambiarVistaUnidades(this.value)">
+                        ${Object.entries(MJ_VISTAS_UNIDADES).map(([v, t]) => `<option value="${v}" ${v === vista ? "selected" : ""}>${t}</option>`).join("")}
+                    </select>
+                    <button type="button" class="btnCancelar" onclick="mjAlternarUnidades()">${oculto ? "Ver" : "Ocultar"}</button>
+                </div>
+            </div>
+            ${oculto ? "" : `
+                <div class="mjUnidadesTabla">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Producto</th>
+                                ${columnasHTML}
+                                <th>Total</th>
+                                ${semanas > 1 ? `<th title="Promedio de las semanas completas (lunes a domingo)">Promedio<br><small>por semana</small></th>` : ""}
+                            </tr>
+                        </thead>
+                        <tbody>${filas}</tbody>
+                    </table>
+                </div>
+            `}
+        </div>
+    `;
+
+}
+
+function mjRefrescarUnidades(){
+
+    const actual = document.getElementById("mjUnidades");
+
+    if(!actual) return;
+
+    const nuevo = document.createElement("div");
+
+    nuevo.innerHTML = mjUnidadesSepararHTML();
+
+    if(nuevo.firstElementChild) actual.replaceWith(nuevo.firstElementChild);
+
+}
+
+function mjCambiarVistaUnidades(valor){
+
+    mjGuardarPreferencia("mjVistaUnidades", valor);
+
+    mjRefrescarUnidades();
+
+}
+
+function mjAlternarUnidades(){
+
+    const oculto = mjLeerPreferencia("mjUnidadesOculto", "0") === "1";
+
+    mjGuardarPreferencia("mjUnidadesOculto", oculto ? "0" : "1");
+
+    mjRefrescarUnidades();
+
+}
+
+/* Filas para exportar/imprimir la caja. */
+function mjFilasUnidades(){
+
+    const tabla = document.querySelector("#mjUnidades table");
+
+    if(!tabla) return [];
+
+    const encabezados = [...tabla.querySelectorAll("thead th")].map(th => th.textContent.trim());
+
+    const filas = [["Unidades vendidas (productos para separar)", "", ""], encabezados];
+
+    tabla.querySelectorAll("tbody tr").forEach(tr =>{
+
+        filas.push([...tr.querySelectorAll("td")].map(td => td.textContent.trim()));
+
+    });
+
+    return filas;
+
+}

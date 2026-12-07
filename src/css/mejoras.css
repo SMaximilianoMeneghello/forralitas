@@ -232,3 +232,100 @@
     border-bottom:1px solid rgba(128,128,128,.2);
     font-size:14px;
 }
+
+/* ---------- v1.1.5: unidades vendidas de productos para separar ---------- */
+
+.mjUnidades{
+    display:block;
+    padding:10px 14px;
+}
+
+.mjUnidadesCabecera{
+    display:flex;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:6px 14px;
+}
+
+.mjUnidadesCabecera .mjNota{
+    margin:0;
+}
+
+.mjUnidadesControles{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    margin-left:auto;
+}
+
+.mjUnidadesControles select,
+.mjUnidadesControles .selectPersonal{
+    width:190px;
+    margin:0;
+}
+
+.mjUnidadesControles .selectBoton{
+    min-height:34px;
+    padding:5px 10px;
+    font-size:13px;
+}
+
+.mjUnidadesControles .btnCancelar{
+    margin:0;
+    padding:6px 12px;
+    font-size:13px;
+}
+
+.mjUnidadesTabla{
+    overflow-x:auto;
+    margin-top:8px;
+}
+
+.mjUnidadesTabla table{
+    width:100%;
+    border-collapse:collapse;
+    font-size:13px;
+    white-space:nowrap;
+}
+
+.mjUnidadesTabla th,
+.mjUnidadesTabla td{
+    padding:5px 7px;
+    text-align:right;
+    border-bottom:1px solid rgba(128,128,128,.18);
+}
+
+.mjUnidadesTabla th:first-child,
+.mjUnidadesTabla td:first-child{
+    text-align:left;
+}
+
+.mjUnidadesTabla th{
+    font-weight:700;
+    opacity:.8;
+    line-height:1.15;
+    vertical-align:bottom;
+}
+
+.mjUnidadesTabla th small{
+    font-weight:400;
+}
+
+.mjUnidadesTabla td small{
+    opacity:.7;
+}
+
+.mjUnidadesGrupo td{
+    font-weight:700;
+}
+
+.mjUnidadesProducto td:first-child{
+    padding-left:20px;
+    opacity:.85;
+    white-space:pre;
+}
+
+.mjUnidadesTotal,
+.mjUnidadesProm{
+    font-weight:700;
+}

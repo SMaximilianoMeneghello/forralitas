@@ -566,6 +566,8 @@ function generarReporte(){
 
         </div>
 
+        ${mjUnidadesSepararHTML()}
+
         <div class="dashboardResumen">
 
             <div class="card">
