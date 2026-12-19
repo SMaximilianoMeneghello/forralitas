@@ -4,7 +4,7 @@ from PIL import Image, ImageOps, ImageEnhance, ImageFilter
 here = Path(__file__).parent
 # brillo extra por foto (la de uñas negras está más oscura)
 boost = {"05-french-negra-blooming": 1.14}
-for src in sorted((here / "originales").glob("0*.jpg")):
+for src in sorted((here / "originales").glob("[0-9]*.jpg")):
     im = ImageOps.exif_transpose(Image.open(src)).convert("RGB")
     im.thumbnail((1400, 1400), Image.LANCZOS)
     im = ImageEnhance.Brightness(im).enhance(boost.get(src.stem, 1.04))

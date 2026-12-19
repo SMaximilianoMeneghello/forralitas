@@ -1,6 +1,6 @@
 # Video promocional Xiomy’nails
 
-- `Xiomynails_video_promocional.mp4` – video final (1080x1920, 37,5 s, con música original).
+- `Xiomynails_video_promocional.mp4` – video final (1080x1920, 49,5 s, con música original).
 - `Xiomynails_video_sin_musica.mp4` – mismo video sin audio, para ponerle un audio de moda en Instagram/TikTok.
 
 ## Cómo cambiar textos, precios o fotos

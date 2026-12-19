@@ -1,7 +1,7 @@
 # Genera una pista musical original (pop suave, 80 BPM, 1 compás = 3 s) sincronizada con el video.
 import numpy as np, wave
 from scipy.signal import butter, sosfilt, fftconvolve
-SR = 44100; DUR = 37.5; N = int(SR * DUR)
+SR = 44100; DUR = 49.5; N = int(SR * DUR)
 BEAT = 0.75; BAR = 3.0
 rng = np.random.default_rng(3)
 mix = {k: np.zeros(N) for k in ('pad', 'pluck', 'bass', 'drums', 'fx')}
@@ -17,7 +17,7 @@ chords = [([53, 57, 60, 64], 41),   # Fmaj7
           ([52, 57, 60, 64], 45),   # Am7 (voz cercana)
           ([53, 57, 60, 62], 38),   # Dm7
           ([53, 57, 58, 62], 46)]   # Bbmaj7
-END = 36.0                          # último compás termina acá
+END = 48.0                          # último compás termina acá
 nbars = int(np.ceil(END / BAR))
 for b in range(nbars):
     notes, root = chords[b % 4]; t0 = b * BAR
@@ -61,7 +61,9 @@ def chime(st, base=84):
     for k, m in enumerate([base, base + 4, base + 7, base + 12, base + 16]):
         t = tt(1.6); fr = f(m)
         add(mix['fx'], st + k * .07, .07 * np.sin(2 * np.pi * fr * t) * np.exp(-t * 3.5) * np.minimum(1, t / .003))
-chime(0.75); chime(1.9, 89); chime(32.2, 84)
+chime(0.75); chime(1.9, 89); chime(24.3, 89); chime(44.2, 84)
+# subida antes de las fotos de pies
+t = tt(1.2); add(mix['fx'], 25.8, hp(rng.standard_normal(len(t)), 2000) * (t / 1.2) ** 2.5 * .1)
 t = tt(1.5); n = rng.standard_normal(len(t))
 riser = hp(n, 1500) * (t / 1.5) ** 2.5 * .16
 add(mix['fx'], 4.5, riser)

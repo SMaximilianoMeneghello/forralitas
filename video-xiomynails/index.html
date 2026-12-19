@@ -41,6 +41,11 @@ html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:#ffd6e7
 .hdr{font-size:120px;color:#fff;text-shadow:0 6px 24px rgba(140,0,70,.55)}
 .hdrsmall{font-weight:700;font-size:30px;letter-spacing:10px;color:#fff;text-shadow:0 3px 12px rgba(140,0,70,.6)}
 
+/* manos y pies */
+.circ{position:absolute;width:360px;height:360px;border-radius:50%;border:14px solid #fff;box-shadow:0 30px 70px rgba(120,10,60,.4);overflow:visible}
+.circ img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
+.circ .lbl{position:absolute;left:50%;bottom:-40px;transform:translateX(-50%);padding:14px 40px;border-radius:40px;background:linear-gradient(90deg,#e0166e,#ff5aa5);color:#fff;font-weight:800;font-size:34px;letter-spacing:8px;white-space:nowrap;box-shadow:0 10px 30px rgba(170,0,80,.35)}
+
 /* collage */
 .pol{position:absolute;background:#fff;padding:18px 18px 70px;border-radius:12px;box-shadow:0 30px 60px rgba(120,10,60,.35)}
 .pol img{display:block;object-fit:cover;border-radius:6px}
@@ -49,12 +54,12 @@ html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:#ffd6e7
 .ribbon{position:absolute;left:90px;width:900px;height:200px;border-radius:34px;background:linear-gradient(90deg,#c70d5b,#f0287f 50%,#c70d5b);box-shadow:0 18px 40px rgba(150,0,70,.4);text-align:center}
 .ribbon .a{display:block;padding-top:22px;font-weight:800;font-size:40px;letter-spacing:16px;color:#fff}
 .ribbon .b{display:block;font-weight:900;font-size:84px;line-height:100px;white-space:nowrap}
-.price{position:absolute;left:40px;width:1000px;height:200px;border-radius:44px;background:rgba(255,255,255,.95);box-shadow:0 18px 40px rgba(150,0,70,.25);border:4px solid #ffd0e4}
-.price .n{position:absolute;left:56px;top:40px;font-weight:900;font-size:46px;color:#4a0f2c;letter-spacing:1px}
-.price .d{position:absolute;left:58px;top:112px;font-weight:600;font-size:30px;color:#b04a7c;letter-spacing:2px}
-.price .p{position:absolute;right:46px;top:0;height:200px;line-height:200px;font-weight:900;font-size:78px;color:#e0166e}
-.price .p small{font-size:44px;vertical-align:top;line-height:150px;margin-right:4px}
-.price .ic{position:absolute;left:-26px;top:72px;width:56px;height:56px}
+.price{position:absolute;left:40px;width:1000px;height:172px;border-radius:44px;background:rgba(255,255,255,.95);box-shadow:0 18px 40px rgba(150,0,70,.25);border:4px solid #ffd0e4}
+.price .n{position:absolute;left:56px;top:28px;font-weight:900;font-size:46px;color:#4a0f2c;letter-spacing:1px}
+.price .d{position:absolute;left:58px;top:96px;font-weight:600;font-size:30px;color:#b04a7c;letter-spacing:2px}
+.price .p{position:absolute;right:46px;top:0;height:172px;line-height:172px;font-weight:900;font-size:78px;color:#e0166e}
+.price .p small{font-size:44px;vertical-align:top;line-height:122px;margin-right:4px}
+.price .ic{position:absolute;left:-26px;top:58px;width:56px;height:56px}
 
 /* CTA */
 .wa{position:absolute;left:80px;width:920px;height:210px;border-radius:110px;background:linear-gradient(180deg,#36e07a,#1ebe5b);box-shadow:0 26px 60px rgba(10,120,50,.45),inset 0 4px 0 rgba(255,255,255,.35)}
@@ -100,7 +105,7 @@ html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:#ffd6e7
       <path d="M20 46 C 180 8, 330 66, 500 30 S 660 18, 684 30" stroke="url(#gold)" stroke-width="7" fill="none" stroke-linecap="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
     </svg>
     <div id="tag1" class="row tag1" style="top:1130px">MIMO, ESTILO Y ELEGANCIA</div>
-    <div id="tag2" class="row play tag2" style="top:1195px">para tus uñas</div>
+    <div id="tag2" class="row play tag2" style="top:1195px">para tus manos y pies</div>
     <div id="introSparks" class="full"></div>
   </div>
 
@@ -121,6 +126,17 @@ html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:#ffd6e7
     <div id="cards"></div>
   </div>
 
+  <!-- 3b. MANOS Y PIES -->
+  <div id="sMP" class="scene">
+    <div id="mp0" class="row" style="top:470px;font-weight:800;font-size:40px;letter-spacing:14px;color:#c70d5b">¡Y TAMBIÉN PIES!</div>
+    <div id="mp1" class="row play" style="top:540px;font-size:120px;font-weight:700;color:#4a0f2c;line-height:1.15">Embellecimiento</div>
+    <div id="mp2" class="row gv pinkgrad" style="top:680px;font-size:230px;line-height:1.15;padding:0 40px;box-sizing:border-box">de manos</div>
+    <div id="mp3" class="row gv pinkgrad" style="top:930px;font-size:230px;line-height:1.15;padding:0 40px;box-sizing:border-box">y pies</div>
+    <div id="mpC1" class="circ" style="left:110px;top:1300px"><img src="assets/07-french-linea-dorada-2.jpg"><div class="lbl">MANOS</div></div>
+    <div id="mpC2" class="circ" style="left:610px;top:1300px"><img src="assets/10-pies-ondas-plata-2.jpg"><div class="lbl">PIES</div></div>
+    <svg id="mpHeart" class="abs" style="left:480px;top:1420px;width:120px;height:120px;fill:url(#pinkG)"><use href="#heart"/></svg>
+  </div>
+
   <!-- 4. COLLAGE -->
   <div id="sCollage" class="scene">
     <div id="col1" class="row play" style="top:150px;font-size:96px;font-weight:700;color:#4a0f2c">Cada diseño,</div>
@@ -134,7 +150,7 @@ html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:#ffd6e7
     <div id="pr1" class="ribbon" style="top:200px"><span class="a">PRECIOS</span><span class="b goldgrad">PROMOCIONALES</span></div>
     <div id="pr2" class="row gv" style="top:390px;font-size:150px;color:#4a0f2c;line-height:1.1">imperdibles</div>
     <div id="priceList"></div>
-    <div id="prMore" class="row" style="top:1610px;font-weight:800;font-size:46px;color:#4a0f2c;letter-spacing:1px">+ Permanentes <span class="play" style="font-weight:700;color:#e0166e">y mucho más</span></div>
+    <div id="prMore" class="row" style="top:1630px;font-weight:800;font-size:46px;color:#4a0f2c;letter-spacing:1px">+ Permanentes <span class="play" style="font-weight:700;color:#e0166e">y mucho más</span></div>
   </div>
 
   <!-- 6. CTA -->
@@ -149,7 +165,7 @@ html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:#ffd6e7
     <div id="cta4" class="row" style="top:1200px;font-weight:600;font-size:40px;letter-spacing:4px;color:#5a1336">PROMOS EXCLUSIVAS SOLO EN</div>
     <svg id="crown2" class="abs" style="left:470px;top:1275px;width:140px;height:92px"><use href="#crown"/></svg>
     <div id="cta5" class="row" style="top:1380px"><span class="gv pinkgrad logotext" style="font-size:180px">Xiomy’nails</span></div>
-    <div id="cta6" class="row play" style="top:1640px;font-size:50px;color:#5a1336">Mimo, estilo y elegancia para tus uñas</div>
+    <div id="cta6" class="row play" style="top:1640px;font-size:50px;color:#5a1336">Embellecimiento de manos y pies</div>
     <div id="ctaSparks" class="full"></div>
   </div>
 
@@ -183,19 +199,32 @@ const R = rng(7);
 const photos = [
   { f: '01-french-multicolor', t: 'French multicolor', s: 'UÑAS LARGAS · TIPS DE COLORES' },
   { f: '02-french-flores', t: 'French con flores', s: 'DETALLES DORADOS Y STRASS' },
+  { f: '06-french-linea-dorada', t: 'French línea dorada', s: 'CON DETALLE METALIZADO' },
   { f: '03-almendradas-glitter', t: 'Almendradas & glitter', s: 'INICIAL Y CORAZÓN A MANO', land: true },
   { f: '04-nude-glitter-plata', t: 'Nude con glitter', s: 'ONDAS EN PLATA' },
   { f: '05-french-negra-blooming', t: 'French negra', s: 'EFECTO BLOOMING Y PERLITAS' },
+  { f: '08-pies-ondas-plata', t: 'Pies con ondas plata', s: 'DISEÑO DE LÍNEAS PLATEADAS', land: true, g: 'p' },
+  { f: '09-pies-blanco', t: 'Blanco perfecto', s: 'PIES PROLIJOS Y BRILLANTES', g: 'p' },
 ];
 const prices = [
   { n: 'SEMIPERMANENTE', d: 'esmaltado que dura semanas', p: '12.000' },
   { n: 'CAPPING', d: 'refuerzo sobre uña natural', p: '15.000' },
   { n: 'SOFT GEL', d: 'extensión con tips de gel', p: '18.000' },
   { n: 'MONOCOLOR', d: 'con pequeños diseños', p: null },
+  { n: 'PIES', d: 'embellecimiento de pies', p: null },
 ];
 
 // ---------- construir DOM ----------
-const T0 = 6, STEP = 3;       // fotos: empiezan en 6s, una por compás (3s)
+const T0 = 6, STEP = 3;       // fotos: una por compás (3s)
+const FEET0 = 27;             // las fotos de pies empiezan después de la escena "manos y pies"
+const SHIFT = 12;             // cuánto se corrieron collage, precios y cierre
+{ // tiempos de cada foto por grupo
+  const groups = { m: photos.filter(p => p.g !== 'p'), p: photos.filter(p => p.g === 'p') };
+  for (const [g, arr] of Object.entries(groups)) arr.forEach((ph, j) => {
+    ph.j = j; ph.n = arr.length; ph.st = (g === 'p' ? FEET0 : T0) + j * STEP;
+    ph.last = j === arr.length - 1; ph.gEnd = (g === 'p' ? FEET0 : T0) + arr.length * STEP;
+  });
+}
 const cards = $('cards'), bgs = $('photoBgs');
 photos.forEach((ph, i) => {
   const w = ph.land ? 960 : 860, h = ph.land ? 720 : 1147;
@@ -212,14 +241,15 @@ photos.forEach((ph, i) => {
   cards.appendChild(pill); ph.pill = pill;
   const badge = document.createElement('div'); badge.className = 'badge';
   badge.style.cssText = `top:${cy - h / 2 - 50}px;opacity:0`;
-  badge.textContent = `0${i + 1} / 0${photos.length}`;
+  badge.textContent = `0${ph.j + 1} / 0${ph.n}`;
   cards.appendChild(badge); ph.badge = badge;
 });
 
 // collage
-const polPos = [[290, 820, -9, 380], [790, 760, 8, 380], [540, 1130, -3, 470], [290, 1500, 7, 380], [790, 1460, -7, 380]];
+const polPos = [[290, 760, -8, 350], [790, 720, 7, 350], [300, 1140, 6, 350], [780, 1110, -6, 330], [300, 1530, -5, 330], [790, 1500, 8, 350]];
+const polSel = ['01-french-multicolor', '02-french-flores', '06-french-linea-dorada', '03-almendradas-glitter', '08-pies-ondas-plata', '09-pies-blanco'];
 const pols = $('pols'); const polEls = [];
-photos.forEach((ph, i) => {
+polSel.map(f => photos.find(p => p.f === f)).forEach((ph, i) => {
   const [x, y, r, w] = polPos[i];
   const iw = ph.land ? w * 1.15 : w, ih = ph.land ? iw * .75 : w * 1.25;
   const d = document.createElement('div'); d.className = 'pol';
@@ -232,7 +262,7 @@ photos.forEach((ph, i) => {
 const pl = $('priceList'); const priceEls = [];
 prices.forEach((p, i) => {
   const d = document.createElement('div'); d.className = 'price';
-  d.style.cssText = `top:${620 + i * 235}px;opacity:0`;
+  d.style.cssText = `top:${600 + i * 196}px;opacity:0`;
   d.innerHTML = `<svg class="ic" style="fill:url(#pinkG)"><use href="#heart"/></svg>
     <div class="n">${p.n}</div><div class="d">${p.d}</div>
     <div class="p">${p.p ? '<small>$</small>' + p.p : '<span style="font-size:58px">¡Consultá!</span>'}</div>`;
@@ -287,7 +317,7 @@ function renderBurst(arr, t, start) {
 }
 
 // ---------- RENDER ----------
-window.DURATION = 37.5;
+window.DURATION = 49.5;
 window.render = function (t) {
   // fondo con degradé que respira
   const a = 160 + Math.sin(t * .35) * 18;
@@ -338,20 +368,22 @@ window.render = function (t) {
     const mh = P(t, 5.15, .5, E.back); S('miraHeart', { s: mh * (1 + .12 * Math.pow(Math.max(0, Math.sin(t * 8.4)), 6)), op: mh });
   }
   // destello blanco en el "drop" de la música
-  $('flash').style.opacity = .75 * (1 - P(t, 6.0, .45, E.out)) * (t >= 6 ? 1 : 0);
+  $('flash').style.opacity = Math.max(.75 * (1 - P(t, 6.0, .45, E.out)) * (t >= 6 ? 1 : 0), .5 * (1 - P(t, FEET0, .4, E.out)) * (t >= FEET0 ? 1 : 0));
 
   // ===== 3. FOTOS (6 – 21.4) =====
   {
-    const hdr = P(t, 6.1, .6) * (1 - P(t, 20.7, .5));
-    S('phHdr', { y: -40 * (1 - P(t, 6.1, .6)), op: hdr });
+    const feetEnd = FEET0 + 2 * STEP, handEnd = T0 + 6 * STEP;
+    const hdr = Math.max(P(t, 6.1, .6) * (1 - P(t, handEnd - .6, .5)), P(t, FEET0 + .1, .6) * (1 - P(t, feetEnd - .6, .5)));
+    S('phHdr', { op: hdr });
     S('phHdr2', { op: hdr });
-    $('photoShade').style.opacity = P(t, 5.9, .5) * (1 - P(t, 20.8, .6));
+    $('phHdr2').textContent = t < 25.5 ? 'TRABAJOS REALES · MANOS' : 'TRABAJOS REALES · PIES';
+    $('photoShade').style.opacity = Math.max(P(t, 5.9, .5) * (1 - P(t, handEnd - .5, .6)), P(t, FEET0 - .1, .5) * (1 - P(t, feetEnd - .5, .6)));
     photos.forEach((ph, i) => {
-      const st = T0 + i * STEP, en = st + STEP;
+      const st = ph.st, en = st + STEP;
       const inK = P(t, st - .05, .75, E.out);
-      const outK = i < photos.length - 1 ? P(t, en - .05, .6, E.in) : P(t, en - .55, .5, E.in);
+      const outK = !ph.last ? P(t, en - .05, .6, E.in) : P(t, en - .55, .5, E.in);
       const vis = t > st - .1 && t < en + .7;
-      const dirIn = i % 2 ? -1 : 1;  // alterna el lado de entrada
+      const dirIn = ph.j % 2 ? -1 : 1;  // alterna el lado de entrada
       const x = 1150 * dirIn * (1 - inK) - 1150 * dirIn * outK;
       const r = 9 * dirIn * (1 - inK) - 7 * dirIn * outK + Math.sin((t - st) * 1.4) * .8 * inK;
       const s = lerp(.85, 1, inK) * lerp(1, .9, outK);
@@ -368,26 +400,40 @@ window.render = function (t) {
       const bk = P(t, st + .3, .45, E.back);
       S(ph.badge, { s: bk, op: vis ? bk * (1 - outK * 2) : 0 });
       // fondo desenfocado de la misma foto
-      ph.bg.style.opacity = P(t, st - .1, .6, E.inOut) * (1 - P(t, T0 + photos.length * STEP - .3, .7));
+      ph.bg.style.opacity = P(t, st - .1, .6, E.inOut) * (1 - P(t, ph.gEnd - .55, .6));
       ph.bg.style.transform = `scale(${1.1 + .05 * clamp((t - st) / 3)})`;
     });
   }
 
-  // ===== 4. COLLAGE (21 – 24.4) =====
+  // ===== 3b. MANOS Y PIES (24 – 27) =====
   {
+    const on = t > 23.9 && t < 27.1;
+    const out = P(t, 26.5, .45, E.in);
+    S('sMP', { x: -1100 * out, op: on ? 1 : 0 });
+    const a0 = P(t, 24.05, .5); S('mp0', { y: 30 * (1 - a0), s: 1 + .05 * Math.pow(Math.max(0, Math.sin((t - 24) * Math.PI / .75)), 8), op: a0 });
+    const a1 = P(t, 24.2, .6, E.back); S('mp1', { y: 100 * (1 - a1), op: P(t, 24.2, .3) });
+    const a2 = P(t, 24.45, .7, E.back); S('mp2', { s: lerp(.6, 1, a2), op: P(t, 24.45, .3) });
+    const a3 = P(t, 24.75, .7, E.back); S('mp3', { s: lerp(.6, 1, a3), op: P(t, 24.75, .3) });
+    const c1 = P(t, 25.05, .6, E.back); S('mpC1', { x: -300 * (1 - c1), r: -10 * (1 - c1) + Math.sin(t * 1.6) * 2, s: c1, op: P(t, 25.05, .2) });
+    const c2 = P(t, 25.25, .6, E.back); S('mpC2', { x: 300 * (1 - c2), r: 10 * (1 - c2) - Math.sin(t * 1.6) * 2, s: c2, op: P(t, 25.25, .2) });
+    const h = P(t, 25.6, .5, E.back); S('mpHeart', { s: h * (1 + .15 * Math.pow(Math.max(0, Math.sin(t * 8.4)), 6)), op: h });
+  }
+
+  // ===== 4. COLLAGE (33 – 36.4) =====
+  ((t) => {
     const on = t > 20.9 && t < 24.6;
     const out = P(t, 23.65, .45, E.in);
     S('sCollage', { y: -300 * out, op: on ? 1 - out : 0 });
     const c1 = P(t, 21.05, .6); S('col1', { y: 40 * (1 - c1), op: c1 });
     const c2 = P(t, 21.3, .7, E.back); S('col2', { s: lerp(.6, 1, c2), op: P(t, 21.3, .3) });
     polEls.forEach((p, i) => {
-      const k = P(t, 21.2 + i * .14, .6, E.back);
+      const k = P(t, 21.2 + i * .12, .6, E.back);
       S(p.el, { s: k, r: p.r * k + (1 - k) * 30 + Math.sin(t * 1.5 + i) * 1.2, y: Math.sin(t * 1.2 + i * 1.7) * 8, op: P(t, 21.2 + i * .14, .15) });
     });
-  }
+  })(t - SHIFT);
 
-  // ===== 5. PRECIOS (24.1 – 30.3) =====
-  {
+  // ===== 5. PRECIOS (36.1 – 42.3) =====
+  ((t) => {
     const on = t > 24 && t < 30.5;
     const out = P(t, 29.55, .45, E.in);
     S('sPrices', { x: 1100 * out, op: on ? 1 : 0 });
@@ -395,16 +441,16 @@ window.render = function (t) {
     const p1 = P(t, 24.3, .65, E.back); S('pr1', { s: lerp(.4, 1, p1), r: lerp(-6, 0, p1), op: P(t, 24.3, .2) });
     const p2 = P(t, 24.6, .6); S('pr2', { y: 40 * (1 - p2), op: p2 });
     priceEls.forEach((el, i) => {
-      const st = 24.9 + i * .75, dir = i % 2 ? 1 : -1;
+      const st = 24.9 + i * .6, dir = i % 2 ? 1 : -1;
       const k = P(t, st, .6, E.back);
       const pulse = 1 + .03 * Math.pow(Math.max(0, Math.sin((t - st) * Math.PI / .75)), 8) * (t > st + .6 ? 1 : 0);
       S(el, { x: 1100 * dir * (1 - k), s: pulse, op: P(t, st, .15) });
     });
     const m = P(t, 28.05, .6, E.back); S('prMore', { s: lerp(.5, 1, m), op: P(t, 28.05, .2) });
-  }
+  })(t - SHIFT);
 
-  // ===== 6. CTA (30 – 37.5) =====
-  {
+  // ===== 6. CTA (42 – 49.5) =====
+  ((t) => {
     const on = t > 29.9;
     S('sCta', { op: on ? 1 : 0 });
     const c1 = P(t, 30.05, .8, E.back); S('cta1', { s: lerp(.5, 1, c1), y: 60 * (1 - c1), op: P(t, 30.05, .25) });
@@ -418,7 +464,7 @@ window.render = function (t) {
     const c5 = P(t, 31.8, .8, E.back); S('cta5', { s: lerp(.6, 1, c5), op: P(t, 31.8, .3) });
     const c6 = P(t, 32.4, .6); S('cta6', { y: 30 * (1 - c6), op: c6 });
     renderBurst(ctaBurst, t, 32.2);
-  }
+  })(t - SHIFT);
 };
 window.render(0);
 </script>
